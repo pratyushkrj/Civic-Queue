@@ -1,36 +1,56 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CivicQueue
 
-## Getting Started
+CivicQueue is a municipal civic issue reporting and priority-triage application built with Next.js App Router, MongoDB, and the Gemini API. Residents submit infrastructure and sanitation reports through a public feed, each report is automatically classified by department and severity, and municipal officers manage resolution workflows through a passcode-gated desk.
 
-First, run the development server:
+## Key Features
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- **AI-assisted triage with safe fallback:** New submissions are classified into `PWD`, `Water`, `Electricity`, `Sanitation`, or `General` with a 1–10 severity score and a concise operational summary (max 15 words) using `@google/genai` (`gemini-3.5-flash-lite`). If `GEMINI_API_KEY` is missing or the API call fails, triage falls back to `{ department: "General", severity: 5, aiSummary: title }`.
+- **Atomic upvoting:** Citizens can endorse existing issues via `PATCH /api/issues/[id]` using MongoDB `$inc`, with client-side deduplication stored in `localStorage`.
+- **Passcode-gated Officer Desk:** `/admin` requires the officer passcode (kept in `sessionStorage`), surfaces summary metrics, sorts by severity, and supports status updates and record deletion with `401` lockout handling.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Tech Stack
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- **Framework:** Next.js 16 (App Router) with React 19
+- **Language:** TypeScript
+- **Styling:** Tailwind CSS 4, `lucide-react`
+- **Database:** MongoDB Atlas / Mongoose 9
+- **AI SDK:** `@google/genai` (`gemini-3.5-flash-lite`)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## API Endpoints
 
-## Learn More
+| Method | Endpoint | Auth | Description |
+| --- | --- | --- | --- |
+| `GET` | `/api/issues` | Public | List issues. Supports query params `department`, `status`, and `sort` (`latest`, `severity`, `upvotes`). Returns `{ issues }`. |
+| `POST` | `/api/issues` | Public | Validate `title`, `description`, `location`, and `ward` (optional `reporterName`), run Gemini triage, persist the issue, and return `201` with `{ issue }`. |
+| `PATCH` | `/api/issues/[id]` | Public for upvote / Officer passcode for status | `{ action: "upvote" }` atomically increments `upvotes`. `{ status }` updates status (`Open`, `In Progress`, `Resolved`) after validating `adminPasscode` in body or `x-admin-passcode` header. |
+| `DELETE` | `/api/issues/[id]` | Officer passcode | Validates `x-admin-passcode` header against `ADMIN_PASSCODE` and deletes the issue by ID. |
 
-To learn more about Next.js, take a look at the following resources:
+## Local Setup
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Install dependencies:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+   ```bash
+   npm install
+   ```
 
-## Deploy on Vercel
+2. Create `.env.local` from `.env.local.example` and configure:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+   ```env
+   MONGODB_URI=your_mongodb_connection_string
+   GEMINI_API_KEY=your_gemini_api_key
+   ADMIN_PASSCODE=your_admin_passcode
+   ```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+3. (Optional) Seed sample issues into MongoDB:
+
+   ```bash
+   npx tsx scripts/seed.ts
+   ```
+
+4. Start the development server:
+
+   ```bash
+   npm run dev
+   ```
+
+   Open `http://localhost:3000` for the Public Feed and `http://localhost:3000/admin` for the Officer Desk.
