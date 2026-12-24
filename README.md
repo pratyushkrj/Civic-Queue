@@ -2,7 +2,7 @@
 
 A municipal issue reporting and priority-triage portal built with Next.js (App Router), TypeScript, Tailwind CSS, MongoDB (Mongoose), and the Gemini API. Citizens can log local civic hazards and upvote existing reports, while incoming submissions are automatically routed to the right municipal department and scored by severity for the Officer Desk.
 
-**Live Demo:** `https://<your-vercel-url>.vercel.app`  
+**Live Demo:** https://civic-queue-eta.vercel.app/
 **Officer Desk Demo Passcode:** `civic2026`
 
 ## Key Features
@@ -57,6 +57,33 @@ A municipal issue reporting and priority-triage portal built with Next.js (App R
 
 1. **Clone and install dependencies**
    ```bash
-   git clone [https://github.com/](https://github.com/)<your-username>/civic-queue.git
+   git clone https://github.com/pratyushkrj/civic-queue.git
    cd civic-queue
    npm install
+   ```
+
+2. **Configure environment variables**  
+   Create a `.env.local` file in the root directory:
+   ```env
+   MONGODB_URI=your_mongodb_atlas_connection_string
+   GEMINI_API_KEY=your_gemini_api_key
+   ADMIN_PASSCODE=civic2026
+   ```
+
+3. **(Optional) Seed sample municipal issues**
+   ```bash
+   npx tsx scripts/seed.ts
+   ```
+
+4. **Start the development server**
+   ```bash
+   npm run dev
+   ```
+   Open `http://localhost:3000` in your browser.
+
+## Reliability & Security Highlights
+- **Graceful AI Fallback:** If the Gemini API times out or returns invalid JSON, `src/lib/triage.ts` falls back to `department: "General"` and `severity: 5` so citizen reports are never dropped.
+- **Atomic Upvote Guard:** Upvote and un-upvote operations use MongoDB's `$inc` operator with an `{ upvotes: { $gt: 0 } }` filter on decrements so counts never go negative under concurrent requests.
+- **Server-Side Admin Verification:** Status changes and deletions validate `x-admin-passcode` against `process.env.ADMIN_PASSCODE` on the server and return `401` on mismatch.
+- **Connection Caching:** `src/lib/db.ts` caches the Mongoose connection across serverless invocations to prevent connection exhaustion on Vercel.
+- **Secret Isolation:** `.env.local` is excluded via `.gitignore`, keeping database credentials and API keys out of version control.
